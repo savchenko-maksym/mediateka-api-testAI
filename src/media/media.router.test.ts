@@ -16,6 +16,23 @@ beforeEach(async () => {
     .send({ email: "user@example.com", password: "password123" });
 });
 
+type ListBody = {
+  items: { title: string }[];
+  totalItems: number;
+  totalPages: number;
+};
+
+async function getList(query: string): Promise<ListBody> {
+  const res = await agent.get(`/media${query}`);
+  expect(res.status).toBe(200);
+  return res.body as ListBody;
+}
+
+async function getTitles(query: string): Promise<string[]> {
+  const { items } = await getList(query);
+  return items.map((item) => item.title);
+}
+
 describe("POST /media", () => {
   it("creates an item with the planned status by default", async () => {
     const res = await agent
@@ -182,24 +199,92 @@ describe("GET /media", () => {
   });
 });
 
-describe("GET /media sorted by rating", () => {
-  type ListBody = {
-    items: { title: string }[];
-    totalItems: number;
-    totalPages: number;
-  };
+describe("GET /media filtered by type", () => {
+  // Oldest first.
+  async function createItems(): Promise<void> {
+    const user = await prisma.user.findFirstOrThrow();
+    const items = [
+      { title: "Book four", type: "book", status: "completed", rating: 4 },
+      { title: "Movie", type: "movie", status: "completed", rating: 5 },
+      { title: "Book planned", type: "book", status: "planned", rating: null },
+      { title: "Series", type: "series", status: "in_progress", rating: null },
+      { title: "Book five", type: "book", status: "completed", rating: 5 },
+      { title: "Game", type: "game", status: "planned", rating: null },
+    ] as const;
+    await prisma.mediaItem.createMany({
+      data: items.map((item, index) => ({
+        ...item,
+        userId: user.id,
+        createdAt: new Date(Date.UTC(2026, 0, index + 1)),
+      })),
+    });
+  }
 
-  async function getList(query: string): Promise<ListBody> {
+  it.each([
+    ["?type=book", ["Book five", "Book planned", "Book four"]],
+    ["?type=movie", ["Movie"]],
+    ["?type=series", ["Series"]],
+    ["?type=game", ["Game"]],
+    ["", ["Game", "Book five", "Series", "Book planned", "Movie", "Book four"]],
+    ["?type=book&status=completed", ["Book five", "Book four"]],
+  ])("lists only the matching items for '%s'", async (query, expected) => {
+    await createItems();
+
+    const { items, totalItems } = await getList(query);
+
+    expect(items.map((item) => item.title)).toEqual(expected);
+    expect(totalItems).toBe(expected.length);
+  });
+
+  it("filters, then sorts by rating, then splits into pages", async () => {
+    await createItems();
+
+    const query = "?type=book&sortBy=rating&perPage=2";
+
+    expect(await getList(`${query}&page=1`)).toMatchObject({
+      items: [{ title: "Book five" }, { title: "Book four" }],
+      totalItems: 3,
+      totalPages: 2,
+    });
+    expect(await getTitles(`${query}&page=2`)).toEqual(["Book planned"]);
+  });
+
+  it("returns an empty list when no item matches", async () => {
+    await createItems();
+
+    expect(await getList("?type=game&status=completed")).toMatchObject({
+      items: [],
+      totalItems: 0,
+      totalPages: 0,
+    });
+  });
+
+  it("returns an empty page with the filtered totals past the end", async () => {
+    await createItems();
+
+    expect(await getList("?type=book&page=99")).toMatchObject({
+      items: [],
+      totalItems: 3,
+      totalPages: 1,
+    });
+  });
+
+  it.each([
+    "?type=",
+    "?type=podcast",
+    "?type=Book",
+    "?type=book&type=movie",
+    "?type=book&type=book",
+  ])("rejects %s with the error under type", async (query) => {
     const res = await agent.get(`/media${query}`);
-    expect(res.status).toBe(200);
-    return res.body as ListBody;
-  }
 
-  async function getTitles(query: string): Promise<string[]> {
-    const { items } = await getList(query);
-    return items.map((item) => item.title);
-  }
+    expect(res.status).toBe(400);
+    const { errors } = res.body as { errors: Record<string, string[]> };
+    expect(Object.keys(errors)).toEqual(["type"]);
+  });
+});
 
+describe("GET /media sorted by rating", () => {
   // Oldest first. The ids run against the creation dates, so an order by id
   // alone gives a different result.
   async function createItems(): Promise<void> {
@@ -380,6 +465,17 @@ describe("another user's items", () => {
 
     expect(res.body).toMatchObject({
       items: [{ title: "Dune" }],
+      totalItems: 1,
+    });
+  });
+
+  it("lists only the user's own items when filtering by type", async () => {
+    await agent.post("/media").send({ title: "Celeste", type: "game" });
+
+    const res = await agent.get("/media?type=game");
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Celeste" }],
       totalItems: 1,
     });
   });

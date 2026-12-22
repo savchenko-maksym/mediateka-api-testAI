@@ -53,8 +53,6 @@ A **media item** has a title, a type, a status, an optional rating and an option
 
 Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, and always sets the completion date to the current time.
 
-The type filter in rule 17 is decided but not built yet (`specs/filter-by-type.md`). Today the API ignores `type` in the list query.
-
 ## Later
 
 - Search by title.

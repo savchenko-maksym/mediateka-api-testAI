@@ -175,6 +175,11 @@ paths:
           description: Only items with this status.
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: type
+          in: query
+          description: Only items of this type. Takes one case-sensitive value; an empty or repeated `type` answers 400. Together with `status`, an item must match both.
+          schema:
+            $ref: "#/components/schemas/MediaType"
         - name: sortBy
           in: query
           description: Sort by this field. Without it, the list is newest first.
@@ -224,7 +229,7 @@ paths:
                 totalItems: 1
                 totalPages: 1
         "400":
-          description: Invalid `status`, `sortBy`, `sortOrder`, `page` or `perPage`, or `sortOrder` without `sortBy`.
+          description: Invalid `status`, `type`, `sortBy`, `sortOrder`, `page` or `perPage`, or `sortOrder` without `sortBy`.
           content:
             application/json:
               schema:
@@ -236,6 +241,15 @@ paths:
                     message: "perPage: Too big: expected number to be <=100"
                     errors:
                       perPage: ["Too big: expected number to be <=100"]
+                unknownType:
+                  summary: Unknown type
+                  value:
+                    message: 'type: Invalid option: expected one of "book"|"movie"|"series"|"game"'
+                    errors:
+                      type:
+                        [
+                          'Invalid option: expected one of "book"|"movie"|"series"|"game"',
+                        ]
                 sortOrderAlone:
                   summary: sortOrder without sortBy
                   value:
