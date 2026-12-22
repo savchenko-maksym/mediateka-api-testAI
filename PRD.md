@@ -22,7 +22,7 @@ A **media item** has a title, a type, a status, an optional rating and an option
 ### Accounts and sessions
 
 1. An email belongs to one account. Emails are compared in lower case. Registering a taken email fails with 409.
-2. A password has at least 8 characters.
+2. A password has at least 8 characters and at most 72 bytes in UTF-8 (72 Latin or 36 Cyrillic letters), because bcrypt ignores the rest. The maximum is checked only at registration, so users who registered before the limit can still log in.
 3. A failed login gives the same 401 answer for an unknown email and for a wrong password.
 4. Registering logs the user in.
 5. A session lasts 7 days. Logging out ends the current session.
@@ -66,5 +66,5 @@ Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating
 - Can a rating be kept when an item moves from `completed` to another status and back? Today it is lost (rule 15).
 - What should a page past the end return? Today it returns an empty `items` list with no error.
 - Should unknown query parameters fail with 400, like unknown body fields do? Today they are ignored.
-- Password rules: is there a maximum length or a complexity rule? Should email be trimmed before validation?
+- Password rules: is there a complexity rule? Should email be trimmed before validation?
 - Sessions: should a session be extended on activity? Is there a limit on sessions per user, a "log out everywhere", a password change or account deletion?

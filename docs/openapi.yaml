@@ -58,7 +58,7 @@ paths:
                 id: 1
                 email: demo@example.com
         "400":
-          description: Invalid email, password shorter than 8 characters, unknown field, missing body, or malformed JSON.
+          description: Invalid email, password shorter than 8 characters or longer than 72 bytes, unknown field, missing body, or malformed JSON.
           content:
             application/json:
               schema:
@@ -490,6 +490,8 @@ components:
         password:
           type: string
           minLength: 8
+          maxLength: 72
+          description: At least 8 characters and at most 72 bytes in UTF-8. Characters outside ASCII take 2 to 4 bytes each, so fewer of them fit.
 
     LoginBody:
       type: object

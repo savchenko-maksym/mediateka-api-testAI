@@ -45,6 +45,30 @@ describe("POST /auth/register", () => {
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty("errors.password");
   });
+
+  it("accepts a password of exactly 72 bytes", async () => {
+    const res = await request(app)
+      .post("/auth/register")
+      .send({ email: "user@example.com", password: "a".repeat(72) });
+
+    expect(res.status).toBe(201);
+  });
+
+  it.each([
+    ["73 one-byte characters", "a".repeat(73)],
+    ["37 two-byte characters", "\u0436".repeat(37)],
+  ])("rejects a password over 72 bytes: %s", async (_name, password) => {
+    const res = await request(app)
+      .post("/auth/register")
+      .send({ email: "user@example.com", password });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      message: "password: Password must be at most 72 bytes",
+      errors: { password: ["Password must be at most 72 bytes"] },
+    });
+    expect(await prisma.user.count()).toBe(0);
+  });
 });
 
 describe("POST /auth/login", () => {
