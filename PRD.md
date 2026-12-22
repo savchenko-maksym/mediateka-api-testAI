@@ -40,7 +40,7 @@ A **media item** has a title, a type, a status, an optional rating and an option
 11. A `completed` item can have no rating. The client can remove a rating by sending `rating: null`; the item stays `completed`.
 12. When an item becomes `completed`, it gets a completion date.
 13. The client can set `completedAt`, and can change it on an item that is already `completed`. The date cannot be in the future. Sending `completedAt: null` fails with 400.
-14. Sending `completedAt` for an item that is not `completed` moves the item to `completed`.
+14. Sending `completedAt` for an item that is not `completed` moves the item to `completed`. Sending it together with an explicit `status` of `planned` or `in_progress` fails with 400.
 15. When an item leaves `completed`, its rating and completion date are cleared. They are not restored if the item becomes `completed` again: it has no rating unless the request sends one, and it gets a new completion date.
 16. A business-rule violation answers 400 in the same format as a validation error: `{ message, errors: { field: [messages] } }`.
 
@@ -60,4 +60,4 @@ Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating
 
 ## Open questions
 
-- A request sends `completedAt` together with an explicit `status` of `planned` or `in_progress`. Which wins, or is it a 400?
+None.
