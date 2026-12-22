@@ -15,10 +15,10 @@ info:
 
     Every error body is JSON.
 
-    - **400**: a validation error or a business-rule violation. The body is `{ message, errors }`. `errors` maps each field to its messages; `message` repeats the first problem. A problem with the body as a whole (missing body, malformed JSON, empty update) is listed under `body`.
-    - **Other client errors** (401, 404, 409): the body is `{ message }`.
+    - **400**: a validation error or a business-rule violation. The body is `{ message, errors }`. `errors` maps each field to its messages; `message` repeats the first problem. A problem with the body as a whole (missing body, malformed JSON, empty update) is listed under `body`. Any endpoint answers 400 to malformed JSON, before it checks the session.
+    - **Other client errors** (401, 404, 409, 413, 415): the body is `{ message }`. Any endpoint can answer 413 to a JSON body over 100 KB and 415 to a JSON body with an unsupported charset or content encoding.
     - **500**: any endpoint can answer `{ "message": "Internal server error" }` when the server fails.
-    - **404 for an unknown address**: an address the API does not serve answers `{ "message": "Route not found" }`.
+    - **404 for an unknown address**: an address the API does not serve answers `{ "message": "Route not found" }`. Under `/media`, a request without a valid session gets 401 first.
 
     Request bodies reject unknown fields with 400 (`"Unrecognized key"`). Query strings ignore unknown parameters.
 servers:
@@ -58,7 +58,7 @@ paths:
                 id: 1
                 email: demo@example.com
         "400":
-          description: Invalid email, password shorter than 8 characters, unknown field, or malformed JSON.
+          description: Invalid email, password shorter than 8 characters, unknown field, missing body, or malformed JSON.
           content:
             application/json:
               schema:
@@ -67,7 +67,8 @@ paths:
                 message: "email: Invalid email address"
                 errors:
                   email: [Invalid email address]
-                  password: [Too small: expected string to have >=8 characters]
+                  password:
+                    ["Too small: expected string to have >=8 characters"]
         "409":
           description: The email is already taken.
           content:
@@ -105,7 +106,7 @@ paths:
                 id: 1
                 email: demo@example.com
         "400":
-          description: Invalid email, empty password, unknown field, or malformed JSON.
+          description: Invalid email, empty password, unknown field, missing body, or malformed JSON.
           content:
             application/json:
               schema:
@@ -113,7 +114,8 @@ paths:
               example:
                 message: "password: Too small: expected string to have >=1 characters"
                 errors:
-                  password: [Too small: expected string to have >=1 characters]
+                  password:
+                    ["Too small: expected string to have >=1 characters"]
         "401":
           description: Unknown email or wrong password. Both give the same answer.
           content:
@@ -215,7 +217,7 @@ paths:
               example:
                 message: "perPage: Too big: expected number to be <=100"
                 errors:
-                  perPage: [Too big: expected number to be <=100]
+                  perPage: ["Too big: expected number to be <=100"]
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
@@ -345,7 +347,7 @@ paths:
                 createdAt: "2026-12-01T10:00:00.000Z"
                 updatedAt: "2026-12-22T14:00:00.000Z"
         "400":
-          description: Invalid id, invalid or unknown field, empty body, malformed JSON, or a rating for an item that is not completed.
+          description: Invalid id, invalid or unknown field, missing or empty body, malformed JSON, or a rating for an item that is not completed.
           content:
             application/json:
               schema:
@@ -395,7 +397,7 @@ components:
       description: The `session` cookie (HttpOnly, SameSite=Lax, Secure in `production`).
       schema:
         type: string
-      example: "session=g4aQ...; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax"
+      example: "session=g4aQ...; Max-Age=604800; Path=/; Expires=Tue, 29 Dec 2026 14:00:00 GMT; HttpOnly; SameSite=Lax"
 
   parameters:
     MediaId:
@@ -447,7 +449,7 @@ components:
               value:
                 message: "title: Too small: expected string to have >=1 characters"
                 errors:
-                  title: [Too small: expected string to have >=1 characters]
+                  title: ["Too small: expected string to have >=1 characters"]
                   type:
                     [
                       'Invalid option: expected one of "book"|"movie"|"series"|"game"',

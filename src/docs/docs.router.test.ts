@@ -1,12 +1,15 @@
-import { readFile } from "node:fs/promises";
-import type { Router } from "express";
+import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import express, { type Router } from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 import { app } from "../app.ts";
 import { authRouter } from "../auth/auth.router.ts";
 import { mediaRouter } from "../media/media.router.ts";
-import { OPENAPI_PATH } from "./docs.router.ts";
+import { OPENAPI_PATH, sendDescription } from "./docs.router.ts";
 
 // Routers whose endpoints the description must cover, by mount path in app.ts.
 const documentedRouters: Record<string, Router> = {
@@ -62,6 +65,23 @@ async function describedEndpoints(): Promise<string[]> {
   );
 }
 
+// Collects every `errors` object in the examples, with its location.
+function findErrorExamples(
+  node: unknown,
+  location = "",
+): { location: string; errors: unknown }[] {
+  if (typeof node !== "object" || node === null) {
+    return [];
+  }
+  return Object.entries(node).flatMap(([key, value]: [string, unknown]) => {
+    const here = `${location}/${key}`;
+    // `properties/errors` is the schema of the field, not an example.
+    return key === "errors" && !location.endsWith("/properties")
+      ? [{ location: here, errors: value }]
+      : findErrorExamples(value, here);
+  });
+}
+
 describe("docs/openapi.yaml", () => {
   it("describes exactly the endpoints the API serves", async () => {
     const served = servedEndpoints().sort();
@@ -69,6 +89,17 @@ describe("docs/openapi.yaml", () => {
 
     expect(served.length).toBeGreaterThan(0);
     expect(described).toEqual(served);
+  });
+
+  it("shows validation errors as lists of strings, as the API returns them", async () => {
+    const doc: unknown = parse(await readFile(OPENAPI_PATH, "utf8"));
+    const examples = findErrorExamples(doc);
+    const errorsSchema = z.record(z.string(), z.array(z.string()));
+
+    expect(examples.length).toBeGreaterThan(0);
+    expect(
+      examples.filter(({ errors }) => !errorsSchema.safeParse(errors).success),
+    ).toEqual([]);
   });
 });
 
@@ -93,5 +124,41 @@ describe("GET /docs", () => {
 
     expect(res.status).toBe(200);
     expect(parse(res.text)).toHaveProperty("openapi");
+  });
+
+  it("serves the description from a folder under a dot-folder", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "mediateka-docs-"));
+    try {
+      const docsDir = path.join(tempDir, ".hidden", "docs");
+      await mkdir(docsDir, { recursive: true });
+      await copyFile(OPENAPI_PATH, path.join(docsDir, "openapi.yaml"));
+      const dotApp = express().get("/openapi.yaml", sendDescription(docsDir));
+
+      const res = await request(dotApp).get("/openapi.yaml");
+
+      expect(res.status).toBe(200);
+      expect(parse(res.text)).toHaveProperty("openapi");
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("turns off the third-party validator badge", async () => {
+    const res = await request(app).get("/docs/swagger-ui-init.js");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('"validatorUrl": null');
+  });
+
+  it.each([
+    ["get", "/docs/nope"],
+    ["get", "/docs/openapi.yml"],
+    ["post", "/docs/nope"],
+    ["delete", "/docs"],
+  ] as const)("answers 404 to %s %s", async (method, url) => {
+    const res = await request(app)[method](url);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: "Route not found" });
   });
 });
