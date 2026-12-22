@@ -4,6 +4,8 @@ import { ZodError } from "zod";
 
 // Key in `errors` for a problem with the body as a whole.
 const BODY_FIELD = "body";
+// Key in `errors` for a problem with the URL path as a whole.
+const PATH_FIELD = "path";
 
 type ValidationIssue = {
   path: PropertyKey[];
@@ -38,6 +40,12 @@ function validationErrorBody(error: ZodError) {
   };
 }
 
+// The router throws it for malformed percent-encoding, such as `/media/%E0`.
+// It has no `expose` field, so `isHttpError` does not recognize it.
+function isPathDecodeError(err: unknown): err is URIError {
+  return err instanceof URIError && "status" in err && err.status === 400;
+}
+
 export function errorHandler(
   err: unknown,
   req: Request,
@@ -63,6 +71,14 @@ export function errorHandler(
       return;
     }
     res.status(err.status).json({ message });
+    return;
+  }
+
+  if (isPathDecodeError(err)) {
+    res.status(400).json({
+      message: `${PATH_FIELD}: ${err.message}`,
+      errors: { [PATH_FIELD]: [err.message] },
+    });
     return;
   }
 

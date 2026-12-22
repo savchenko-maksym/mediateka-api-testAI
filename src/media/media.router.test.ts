@@ -67,6 +67,27 @@ describe("GET /media/:id", () => {
   });
 });
 
+describe("malformed URL encoding in /media/:id", () => {
+  it.each(["get", "patch", "delete"] as const)(
+    "answers 400 to %s",
+    async (method) => {
+      const res = await agent[method]("/media/%E0");
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        message: "path: Failed to decode param '%E0'",
+        errors: { path: ["Failed to decode param '%E0'"] },
+      });
+    },
+  );
+
+  it("answers 401 without a session", async () => {
+    const res = await request(app).get("/media/%E0");
+
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("PATCH /media/:id", () => {
   it("updates the title of an item", async () => {
     await agent.post("/media").send({ title: "Dune", type: "book" });

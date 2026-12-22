@@ -15,7 +15,7 @@ info:
 
     Every error body is JSON.
 
-    - **400**: a validation error or a business-rule violation. The body is `{ message, errors }`. `errors` maps each field to its messages; `message` repeats the first problem. A problem with the body as a whole (missing body, malformed JSON, empty update) is listed under `body`. Any endpoint answers 400 to malformed JSON, before it checks the session.
+    - **400**: a validation error or a business-rule violation. The body is `{ message, errors }`. `errors` maps each field to its messages; `message` repeats the first problem. A problem with the body as a whole (missing body, malformed JSON, empty update) is listed under `body`. Malformed percent-encoding in the address (such as `/media/%E0`) is listed under `path`. Any endpoint answers 400 to malformed JSON, before it checks the session.
     - **Other client errors** (401, 404, 409, 413, 415): the body is `{ message }`. Any endpoint can answer 413 to a JSON body over 100 KB and 415 to a JSON body with an unsupported charset or content encoding.
     - **500**: any endpoint can answer `{ "message": "Internal server error" }` when the server fails.
     - **404 for an unknown address**: an address the API does not serve answers `{ "message": "Route not found" }`. Under `/media`, a request without a valid session gets 401 first.
@@ -428,7 +428,7 @@ components:
           example:
             message: Media item not found
     MediaIdInvalid:
-      description: The id is not a whole number from 1 to 2147483647.
+      description: The id is not a whole number from 1 to 2147483647, or its percent-encoding is malformed.
       content:
         application/json:
           schema:
@@ -618,7 +618,7 @@ components:
           description: The first problem, prefixed with its field path when there is one.
         errors:
           type: object
-          description: Messages per field. `body` holds problems with the body as a whole.
+          description: Messages per field. `body` holds problems with the body as a whole, `path` holds malformed percent-encoding in the address.
           additionalProperties:
             type: array
             items:
