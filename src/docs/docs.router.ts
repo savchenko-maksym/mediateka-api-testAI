@@ -29,6 +29,15 @@ docsRouter.get("/", (req, res, next) => {
   next();
 });
 
+// `swaggerUi.serve` exposes the whole swagger-ui-dist folder. Its own page and
+// initializer show the Petstore demo from a third-party server.
+docsRouter.get("/index.html", (req, res) => {
+  res.redirect(301, `${req.baseUrl}/`);
+});
+docsRouter.get("/swagger-initializer.js", (_req, _res, next) => {
+  next("router");
+});
+
 docsRouter.use(swaggerUi.serve);
 
 docsRouter.get(

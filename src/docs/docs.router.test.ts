@@ -119,6 +119,13 @@ describe("GET /docs", () => {
     expect(res.headers["location"]).toBe("/docs/");
   });
 
+  it("redirects the stock Swagger UI page to /docs/", async () => {
+    const res = await request(app).get("/docs/index.html");
+
+    expect(res.status).toBe(301);
+    expect(res.headers["location"]).toBe("/docs/");
+  });
+
   it("serves the description without a session", async () => {
     const res = await request(app).get("/docs/openapi.yaml");
 
@@ -153,6 +160,7 @@ describe("GET /docs", () => {
   it.each([
     ["get", "/docs/nope"],
     ["get", "/docs/openapi.yml"],
+    ["get", "/docs/swagger-initializer.js"],
     ["post", "/docs/nope"],
     ["delete", "/docs"],
   ] as const)("answers 404 to %s %s", async (method, url) => {
