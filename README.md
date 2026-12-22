@@ -43,6 +43,12 @@ Stack: Node.js 24, Express 5, Prisma 7 with SQLite, Zod 4.
 
 The demo user has 44 media items.
 
+## API documentation
+
+Open `http://localhost:3000/docs` in a browser while the server runs. The page describes every endpoint and can send requests with "Try it out". To call the `/media` endpoints from the page, first register with `POST /auth/register` or log in with `POST /auth/login` on the same page. The requests change real data.
+
+The description itself is at `http://localhost:3000/docs/openapi.yaml` (OpenAPI 3.1). Its source is `docs/openapi.yaml`.
+
 ## Try it with curl
 
 The API uses a session cookie. Log in and save the cookie to `cookies.txt`:
