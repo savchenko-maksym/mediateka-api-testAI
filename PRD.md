@@ -46,25 +46,24 @@ A **media item** has a title, a type, a status, an optional rating and an option
 
 ### List
 
-17. The list is sorted newest first. It can be filtered by status.
-18. `page` starts at 1. `perPage` is 1-100, default 20.
+17. The list is sorted newest first by default. It can be filtered by status. The client can sort it by rating instead, highest first (default) or lowest first; items without a rating always come last, and items with equal ratings are newest first. A direction without sorting by rating fails with 400.
+18. `page` starts at 1. `perPage` is 1-100, default 20. A page past the end returns 200 with an empty `items` list and the real totals.
 
 ## Current state of the code
 
-Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, and always sets the completion date to the current time.
+Rules 11, 13 and 14, and sorting by rating in rule 17, are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, always sets the completion date to the current time, and always lists items newest first.
 
 ## Later
 
 - Filter the list by type.
 - Search by title.
-- Sort the list by other fields (title, rating, completion date).
+- Sort the list by other fields (title, completion date).
 
 ## Open questions
 
 - A request sends `completedAt` together with an explicit `status` of `planned` or `in_progress`. Which wins, or is it a 400?
 - Can the client change `completedAt` on an item that is already `completed`?
 - Can a rating be kept when an item moves from `completed` to another status and back? Today it is lost (rule 15).
-- What should a page past the end return? Today it returns an empty `items` list with no error.
 - Should unknown query parameters fail with 400, like unknown body fields do? Today they are ignored.
 - Password rules: is there a complexity rule? Should email be trimmed before validation?
 - Sessions: should a session be extended on activity? Is there a limit on sessions per user, a "log out everywhere", a password change or account deletion?
