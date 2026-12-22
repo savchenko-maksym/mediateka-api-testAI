@@ -8,7 +8,7 @@ Mediateka is a REST API for keeping a personal list of books, movies, series and
 
 - **Account**: register with email and password, log in, log out, see the current user. Login is kept by a session cookie.
 - **Media list**: create, read, update and delete media items.
-- **Browse**: list your items newest first or by rating, filter by status, paginate.
+- **Browse**: list your items newest first or by rating, filter by status and type, paginate.
 
 ## Domain
 
@@ -46,16 +46,17 @@ A **media item** has a title, a type, a status, an optional rating and an option
 
 ### List
 
-17. The list is sorted newest first by default. It can be filtered by status. The client can sort it by rating instead, highest first (default) or lowest first; items without a rating always come last, and items with equal ratings are newest first. A direction without sorting by rating fails with 400.
+17. The list is sorted newest first by default. It can be filtered by one status, by one type, or by both; with both, an item must match both. An empty or unknown status or type fails with 400. The client can sort it by rating instead, highest first (default) or lowest first; items without a rating always come last, and items with equal ratings are newest first. A direction without sorting by rating fails with 400.
 18. `page` starts at 1. `perPage` is 1-100, default 20. A page past the end returns 200 with an empty `items` list and the real totals.
 
 ## Current state of the code
 
 Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, and always sets the completion date to the current time.
 
+The type filter in rule 17 is decided but not built yet (`specs/filter-by-type.md`). Today the API ignores `type` in the list query.
+
 ## Later
 
-- Filter the list by type.
 - Search by title.
 - Sort the list by other fields (title, completion date).
 
