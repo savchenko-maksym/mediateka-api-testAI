@@ -28,11 +28,22 @@ export const updateMediaSchema = z
     when: (payload) => payload.issues.length === 0,
   });
 
-export const listMediaQuerySchema = z.object({
-  status: mediaStatusSchema.optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  perPage: z.coerce.number().int().min(1).max(100).default(20),
-});
+export const listMediaQuerySchema = z
+  .object({
+    status: mediaStatusSchema.optional(),
+    sortBy: z.enum(["rating"]).optional(),
+    // No default here: the refinement must see whether the client sent it.
+    sortOrder: z.enum(["asc", "desc"]).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    perPage: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine(
+    ({ sortBy, sortOrder }) => sortOrder === undefined || sortBy !== undefined,
+    {
+      path: ["sortOrder"],
+      error: "sortOrder works only together with sortBy",
+    },
+  );
 
 export const mediaIdParamsSchema = z.object({
   id: z.coerce.number().int().min(1).max(2147483647),

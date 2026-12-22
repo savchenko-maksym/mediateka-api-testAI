@@ -163,7 +163,10 @@ paths:
     get:
       tags: [media]
       summary: List media items
-      description: Lists the user's items, newest first (by creation time, then by id). A page past the end returns an empty `items` list with status 200.
+      description: |
+        Lists the user's items, newest first (by creation time, then by id). A page past the end returns an empty `items` list with status 200.
+
+        With `sortBy=rating`, the whole filtered list is sorted by rating before it is split into pages. Items without a rating come last in both directions. Items with the same rating, and items without a rating, are newest first.
       security:
         - sessionCookie: []
       parameters:
@@ -172,6 +175,18 @@ paths:
           description: Only items with this status.
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: sortBy
+          in: query
+          description: Sort by this field. Without it, the list is newest first.
+          schema:
+            type: string
+            enum: [rating]
+        - name: sortOrder
+          in: query
+          description: "Sort direction: `desc` is highest first, `asc` is lowest first. Without it, the direction is `desc`. Allowed only together with `sortBy`; otherwise the answer is 400."
+          schema:
+            type: string
+            enum: [asc, desc]
         - name: page
           in: query
           description: Page number, starting at 1.
@@ -209,15 +224,24 @@ paths:
                 totalItems: 1
                 totalPages: 1
         "400":
-          description: Invalid `status`, `page` or `perPage`.
+          description: Invalid `status`, `sortBy`, `sortOrder`, `page` or `perPage`, or `sortOrder` without `sortBy`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationError"
-              example:
-                message: "perPage: Too big: expected number to be <=100"
-                errors:
-                  perPage: ["Too big: expected number to be <=100"]
+              examples:
+                perPageTooBig:
+                  summary: Too many items per page
+                  value:
+                    message: "perPage: Too big: expected number to be <=100"
+                    errors:
+                      perPage: ["Too big: expected number to be <=100"]
+                sortOrderAlone:
+                  summary: sortOrder without sortBy
+                  value:
+                    message: "sortOrder: sortOrder works only together with sortBy"
+                    errors:
+                      sortOrder: [sortOrder works only together with sortBy]
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:

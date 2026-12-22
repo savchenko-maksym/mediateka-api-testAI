@@ -27,6 +27,8 @@ export type MediaItem = Prisma.MediaItemGetPayload<{
 
 type ListParams = {
   status?: MediaStatusValue;
+  sortBy?: "rating";
+  sortOrder?: "asc" | "desc";
   page: number;
   perPage: number;
 };
@@ -39,16 +41,25 @@ type MediaPage = {
   totalPages: number;
 };
 
+const newestFirst = [
+  { createdAt: "desc" },
+  { id: "desc" },
+] satisfies Prisma.MediaItemOrderByWithRelationInput[];
+
 export async function list(
   userId: number,
-  { status, page, perPage }: ListParams,
+  { status, sortBy, sortOrder = "desc", page, perPage }: ListParams,
 ): Promise<MediaPage> {
   const where = { userId, status };
+  const orderBy: Prisma.MediaItemOrderByWithRelationInput[] =
+    sortBy === "rating"
+      ? [{ rating: { sort: sortOrder, nulls: "last" } }, ...newestFirst]
+      : newestFirst;
   const [items, totalItems] = await Promise.all([
     prisma.mediaItem.findMany({
       where,
       select: mediaSelect,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy,
       skip: (page - 1) * perPage,
       take: perPage,
     }),

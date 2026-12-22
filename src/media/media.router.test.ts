@@ -182,6 +182,162 @@ describe("GET /media", () => {
   });
 });
 
+describe("GET /media sorted by rating", () => {
+  type ListBody = {
+    items: { title: string }[];
+    totalItems: number;
+    totalPages: number;
+  };
+
+  async function getList(query: string): Promise<ListBody> {
+    const res = await agent.get(`/media${query}`);
+    expect(res.status).toBe(200);
+    return res.body as ListBody;
+  }
+
+  async function getTitles(query: string): Promise<string[]> {
+    const { items } = await getList(query);
+    return items.map((item) => item.title);
+  }
+
+  // Oldest first. The ids run against the creation dates, so an order by id
+  // alone gives a different result.
+  async function createItems(): Promise<void> {
+    const user = await prisma.user.findFirstOrThrow();
+    const items = [
+      { title: "Planned old", status: "planned", rating: null },
+      { title: "Four old", status: "completed", rating: 4 },
+      { title: "Two", status: "completed", rating: 2 },
+      { title: "Completed unrated", status: "completed", rating: null },
+      { title: "Five", status: "completed", rating: 5 },
+      { title: "In progress", status: "in_progress", rating: null },
+      { title: "Four new", status: "completed", rating: 4 },
+      { title: "Planned new", status: "planned", rating: null },
+    ] as const;
+    await prisma.mediaItem.createMany({
+      data: items
+        .map((item, index) => ({
+          ...item,
+          type: "book" as const,
+          userId: user.id,
+          createdAt: new Date(Date.UTC(2026, 0, index + 1)),
+        }))
+        .reverse(),
+    });
+  }
+
+  const unratedNewestFirst = [
+    "Planned new",
+    "In progress",
+    "Completed unrated",
+    "Planned old",
+  ];
+  const highestFirst = [
+    "Five",
+    "Four new",
+    "Four old",
+    "Two",
+    ...unratedNewestFirst,
+  ];
+  const lowestFirst = [
+    "Two",
+    "Four new",
+    "Four old",
+    "Five",
+    ...unratedNewestFirst,
+  ];
+
+  it.each([
+    ["?sortBy=rating", highestFirst],
+    ["?sortBy=rating&sortOrder=desc", highestFirst],
+    ["?sortBy=rating&sortOrder=asc", lowestFirst],
+  ])(
+    "orders %s with unrated items last and ties newest first",
+    async (query, expected) => {
+      await createItems();
+
+      expect(await getTitles(query)).toEqual(expected);
+    },
+  );
+
+  it("keeps the totals of the unsorted list", async () => {
+    await createItems();
+
+    const sorted = await getList("?sortBy=rating&perPage=3");
+
+    const { totalItems, totalPages } = await getList("?perPage=3");
+    expect(sorted).toMatchObject({ totalItems, totalPages });
+    expect(totalItems).toBe(8);
+  });
+
+  it("sorts the whole filtered list before it splits it into pages", async () => {
+    await createItems();
+
+    // The two items rated 4 are on different pages.
+    const query = "?status=completed&sortBy=rating&perPage=2";
+
+    expect(await getTitles(`${query}&page=1`)).toEqual(["Five", "Four new"]);
+    expect(await getTitles(`${query}&page=2`)).toEqual(["Four old", "Two"]);
+    expect(await getTitles(`${query}&page=3`)).toEqual(["Completed unrated"]);
+  });
+
+  it("returns an empty page with the real totals past the end", async () => {
+    await createItems();
+
+    expect(await getList("?sortBy=rating&page=99")).toMatchObject({
+      items: [],
+      totalItems: 8,
+      totalPages: 1,
+    });
+  });
+
+  it.each([
+    ["planned", ["Planned new", "Planned old"]],
+    ["in_progress", ["In progress"]],
+  ])("lists %s items newest first", async (status, expected) => {
+    await createItems();
+
+    expect(await getTitles(`?status=${status}&sortBy=rating`)).toEqual(
+      expected,
+    );
+  });
+
+  it.each(["asc", "desc"])(
+    "lists items newest first in %s order when none is rated",
+    async (sortOrder) => {
+      await createItems();
+      await prisma.mediaItem.deleteMany({ where: { rating: { not: null } } });
+
+      expect(await getTitles(`?sortBy=rating&sortOrder=${sortOrder}`)).toEqual(
+        unratedNewestFirst,
+      );
+    },
+  );
+
+  it("rejects sortOrder without sortBy", async () => {
+    const res = await agent.get("/media?sortOrder=asc");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      message: "sortOrder: sortOrder works only together with sortBy",
+      errors: { sortOrder: ["sortOrder works only together with sortBy"] },
+    });
+  });
+
+  it.each([
+    ["sortBy", "?sortBy=title"],
+    ["sortBy", "?sortBy="],
+    ["sortOrder", "?sortBy=rating&sortOrder=up"],
+    ["sortOrder", "?sortOrder=up"],
+  ])("reports an invalid %s in %s", async (field, query) => {
+    const res = await agent.get(`/media${query}`);
+
+    expect(res.status).toBe(400);
+    const { errors } = res.body as { errors: Record<string, string[]> };
+    expect(Object.keys(errors)).toEqual([field]);
+  });
+});
+
 describe("another user's items", () => {
   beforeEach(async () => {
     const otherAgent = request.agent(app);
@@ -221,6 +377,17 @@ describe("another user's items", () => {
     await agent.post("/media").send({ title: "Dune", type: "book" });
 
     const res = await agent.get("/media");
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Dune" }],
+      totalItems: 1,
+    });
+  });
+
+  it("lists only the user's own items when sorting by rating", async () => {
+    await agent.post("/media").send({ title: "Dune", type: "book" });
+
+    const res = await agent.get("/media?sortBy=rating");
 
     expect(res.body).toMatchObject({
       items: [{ title: "Dune" }],

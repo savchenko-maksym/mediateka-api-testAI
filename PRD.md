@@ -8,7 +8,7 @@ Mediateka is a REST API for keeping a personal list of books, movies, series and
 
 - **Account**: register with email and password, log in, log out, see the current user. Login is kept by a session cookie.
 - **Media list**: create, read, update and delete media items.
-- **Browse**: list your items newest first, filter by status, paginate.
+- **Browse**: list your items newest first or by rating, filter by status, paginate.
 
 ## Domain
 
@@ -51,7 +51,7 @@ A **media item** has a title, a type, a status, an optional rating and an option
 
 ## Current state of the code
 
-Rules 11, 13 and 14, and sorting by rating in rule 17, are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, always sets the completion date to the current time, and always lists items newest first.
+Rules 11, 13 and 14 are decided but not built yet. Today the API rejects `rating: null`, has no `completedAt` input, and always sets the completion date to the current time.
 
 ## Later
 
